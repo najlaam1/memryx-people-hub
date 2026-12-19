@@ -1,0 +1,6 @@
+import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';
+const assets={};function walk(dir,base=""){for(let x of fs.readdirSync(dir,{withFileTypes:true})){let p=path.join(dir,x.name),key=base+"/"+x.name;if(x.isDirectory())walk(p,key);else {let ext=path.extname(p);let binary=[".ttf",".webp"].includes(ext);let mime=({".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"application/javascript; charset=utf-8",".ttf":"font/ttf",".webp":"image/webp"})[ext];if(!mime)continue;assets[key]={binary,mime,data:fs.readFileSync(p,binary?null:"utf8").toString(binary?"base64":"utf8")};}}}
+walk("web");
+let c=vm.createContext({});vm.runInContext(fs.readFileSync("web/catalog.js","utf8")+fs.readFileSync("web/locale.js","utf8")+";globalThis.fmap=Object.fromEntries(allForms.map(f=>[f.id,{ar:f.title,en:f.en}]));",c);
+if(Object.keys(c.fmap).length!==360)throw new Error("Incomplete document register");
+fs.mkdirSync("dist/server",{recursive:true});fs.writeFileSync("dist/server/index.js","const ASSETS="+JSON.stringify(assets)+";\nconst FORM_MAP="+JSON.stringify(c.fmap)+";\n"+fs.readFileSync("worker/handler.js","utf8"));console.log("Built worker with "+Object.keys(assets).length+" assets and "+Object.keys(c.fmap).length+" bilingual document titles.");
